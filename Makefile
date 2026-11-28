@@ -24,7 +24,7 @@ CARGO ?= cargo
 # `cd bank8-$$s` has already happened when the prefix expands.
 stamp_env = SENTIN8_BUILD_PROFILE=$(if $(RELEASE),release,debug) SENTIN8_GIT_SHA=$$(git rev-parse --short HEAD 2>/dev/null)
 
-SERVICES := ledger payments reporting risk compliance
+SERVICES := ledger payments reporting risk compliance accounting lending branch
 # open-ca (the former bank8-fdx) is enrolled from OpenFin8/openfin8-ca - the
 # open-banking service moved to the openfin8 vertical (OBVERT-2)
 APPS := admin eteller ebank
@@ -37,8 +37,9 @@ help: ## Show this help
 
 build: build-sdk build-services ## Build the group in DAG order
 
-build-sdk: ## Build the bank8 facade workspace (services depend on this)
+build-sdk: ## Build the bank8 facade workspace + shared test harness
 	@cd bank8-sdk && $(call stamp_env,bank8-sdk) $(CARGO) build
+	@cd bank8-policy-harness && $(CARGO) build
 
 build-services: build-sdk ## Build every bank8 service repo
 	@for s in $(SERVICES); do \
@@ -46,9 +47,21 @@ build-services: build-sdk ## Build every bank8 service repo
 		(cd bank8-$$s && $(call stamp_env,bank8-$$s) $(CARGO) build) || exit 1; \
 	done
 
-test: ## Run the SDK facade tests + per-service suites
-	@cd bank8-sdk && $(call stamp_env,bank8-sdk) $(CARGO) test
-	@for s in $(SERVICES); do (cd bank8-$$s && $(call stamp_env,bank8-$$s) $(CARGO) test) || true; done
+test: ## Run the SDK + shared harness tests and per-service suites (fails on any failure)
+	@./scripts/check-db-skip-guard.sh || exit 1
+	@cd bank8-sdk && $(call stamp_env,bank8-sdk) $(CARGO) test || exit 1
+	@echo "=== bank8-policy-harness ==="
+	@cd bank8-policy-harness && $(CARGO) test || exit 1
+	@for s in $(SERVICES); do \
+		echo "=== bank8-$$s ==="; \
+		(cd bank8-$$s && $(call stamp_env,bank8-$$s) $(CARGO) test) || exit 1; \
+	done
+
+test-db: ## Run the DB-backed suites against the live database (needs .run secrets)
+	@for s in $(SERVICES); do \
+		echo "=== bank8-$$s (db) ==="; \
+		./scripts/test-db.sh bank8-$$s || exit 1; \
+	done
 
 # clean — every child repo's own clean (cargo/flutter target/ + their
 # local .run .run/logs .tmp), then the APP repos (Flutter build/) and

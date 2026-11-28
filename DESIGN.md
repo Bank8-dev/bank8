@@ -27,13 +27,16 @@ graph TD
         subgraph bank8["bank8/ (this vertical)"]
             LEDGER["Bank8:Ledger"]
             PAY["Bank8:Payments<br/>(incl. embedded re-drive worker)"]
+            LND["Bank8:Lending<br/>(incl. embedded cycle worker)"]
+            ACC["Bank8:Accounting<br/>(incl. embedded projection worker)"]
+            BRN["Bank8:Branch"]
             FDX["OpenFin8"]
             RPT["Bank8:Reporting<br/>(filing executor + embedded filing worker)"]
             RSK["Bank8:Risk<br/>(measurement + embedded measure worker)"]
             CMP["Bank8:Compliance<br/>(AML/CTF + embedded screening worker)"]
-            APPS["4 Flutter apps"]
-            SDK["sdk/rust/bank8 +<br/>crates/*/contracts"]
-            PG[("bank8 database<br/>schemas: ledger · payments · open_ca ·<br/>reporting · risk · compliance")]
+            APPS["3 Flutter apps"]
+            SDK["bank8-sdk facade +<br/>crates/*/contracts"]
+            PG[("bank8 database<br/>schemas: ledger · payments · lending ·<br/>accounting · branch · open_ca ·<br/>reporting · risk · compliance")]
         end
     end
     ROOT --> CAPT --> SVC
@@ -41,11 +44,14 @@ graph TD
     CLI -->|"registers services/scopes/triggers/apps"| SVC
     CAPT -->|"spawns + health-probes + upgrades"| LEDGER
     CAPT --> PAY
+    CAPT --> LND
+    CAPT --> ACC
+    CAPT --> BRN
     CAPT --> FDX
     CAPT --> RPT
     CAPT --> RSK
     CAPT --> CMP
-    LEDGER & PAY & FDX & RPT & RSK & CMP <--> PG
+    LEDGER & PAY & LND & ACC & BRN & FDX & RPT & RSK & CMP <--> PG
     APPS -->|"BFF proxy"| SVC
 ```
 
@@ -132,6 +138,73 @@ sequenceDiagram
     Note over L,F: platform emits, verticals self-init -<br/>zero vertical knowledge in sentin8
 ```
 
+**Cross-service lending flow** (the contract moves money through the
+ledger's public posting API - Lending never writes balances):
+
+```mermaid
+sequenceDiagram
+    participant O as eTeller / eBank
+    participant LND as Bank8:Lending
+    participant F as Sentin8:Flow
+    participant L as Bank8:Ledger
+    participant B as Sentin8:Bus
+    participant R as Bank8:Risk
+    participant A as Bank8:Accounting
+    O->>LND: POST /v1/loans/{id}/disburse
+    LND->>LND: guard (opened, not disbursed, within commitment)
+    LND->>F: create workflow (correlation = loan id)
+    F->>LND: POST /v1/internal/steps/execute (M2M)
+    LND->>L: POST /v1/postings (WITHDRAWAL DDA → loan acct)
+    L->>B: posting:created (ledger.outbox → relay)
+    B-->>A: SSE consume → journal projection
+    L-->>LND: posting id
+    LND->>LND: loan_transaction + guarded transition
+    LND->>B: loan:disbursed (lending.outbox → relay)
+    B-->>R: exposure / accrual input
+```
+
+**Cross-service book-of-account flow** (Accounting is a deterministic
+projection of committed postings - it holds no lock on the money path):
+
+```mermaid
+sequenceDiagram
+    participant L as Bank8:Ledger
+    participant B as Sentin8:Bus
+    participant W as accounting projection worker
+    participant P as accounting schema
+    participant C as Bank8:Compliance
+    L->>B: posting:created
+    B-->>W: SSE consume (env + posting_id)
+    W->>W: resolve mapping (product_type, instruction_type)
+    alt mapping resolves
+        W->>P: journal_entry + lines + balance deltas (idempotent per posting_id)
+        W->>B: journalentry:posted (accounting.outbox → relay)
+    else mapping missing
+        W->>P: park as unmapped (no guessed side)
+        W->>B: gl:imbalance (accounting.outbox → relay)
+        B-->>C: alert
+    end
+```
+
+**Cross-service branch cash flow** (drawer and vault cash are ledger
+positions; the shift summary is computed from recorded movements):
+
+```mermaid
+sequenceDiagram
+    participant T as eTeller
+    participant BRN as Bank8:Branch
+    participant L as Bank8:Ledger
+    participant B as Sentin8:Bus
+    T->>BRN: POST /v1/cashiers/{id}/open
+    T->>BRN: POST /v1/cash-transactions (counter deposit)
+    BRN->>L: POST /v1/postings (WITHDRAWAL drawer → customer)
+    L-->>BRN: posting id
+    T->>BRN: POST /v1/cashiers/{id}/close {counted}
+    BRN->>BRN: expected = sum(recorded); variance = counted - expected
+    BRN->>B: cashier:closed + cash:variance (branch.outbox → relay)
+    BRN-->>T: server-generated shift summary (immutable)
+```
+
 ## 3. Data Model
 
 One database (`bank8`), one schema per service (schema-per-service):
@@ -141,37 +214,59 @@ erDiagram
     BANK8_DB["bank8 database"]
     BANK8_DB ||--|| SCHEMA_LEDGER : "schema ledger"
     BANK8_DB ||--|| SCHEMA_PAYMENTS : "schema payments"
+    BANK8_DB ||--|| SCHEMA_LENDING : "schema lending"
+    BANK8_DB ||--|| SCHEMA_ACCOUNTING : "schema accounting"
+    BANK8_DB ||--|| SCHEMA_BRANCH : "schema branch"
     BANK8_DB ||--|| SCHEMA_OPEN_CA : "schema open_ca"
+    BANK8_DB ||--|| SCHEMA_REPORTING : "schema reporting"
+    BANK8_DB ||--|| SCHEMA_RISK : "schema risk"
+    BANK8_DB ||--|| SCHEMA_COMPLIANCE : "schema compliance"
     SCHEMA_LEDGER ||--|{ TBL_LEDGER : "domain tables (44, unprefixed)"
     SCHEMA_LEDGER ||--|{ PROD1 : "ledger.outbox + ledger.audit_journal"
     SCHEMA_PAYMENTS ||--|{ TBL_PAYMENTS : "domain tables (55, unprefixed)"
     SCHEMA_PAYMENTS ||--|{ PROD2 : "payments.outbox + payments.audit_journal"
+    SCHEMA_LENDING ||--|{ TBL_LENDING : "domain tables (15, unprefixed)"
+    SCHEMA_LENDING ||--|{ PROD4 : "lending.outbox + lending.audit_journal"
+    SCHEMA_ACCOUNTING ||--|{ TBL_ACCOUNTING : "domain tables (10, unprefixed)"
+    SCHEMA_ACCOUNTING ||--|{ PROD5 : "accounting.outbox + accounting.audit_journal"
+    SCHEMA_BRANCH ||--|{ TBL_BRANCH : "domain tables (11, unprefixed)"
+    SCHEMA_BRANCH ||--|{ PROD6 : "branch.outbox + branch.audit_journal"
     SCHEMA_OPEN_CA ||--|{ TBL_OPEN_CA : "domain tables (15, unprefixed)"
     SCHEMA_OPEN_CA ||--|{ PROD3 : "outbox + audit journal (openfin8_ca schema)"
+    SCHEMA_REPORTING ||--|{ TBL_REPORTING : "domain tables (10, unprefixed)"
+    SCHEMA_RISK ||--|{ TBL_RISK : "domain tables (10, unprefixed)"
+    SCHEMA_COMPLIANCE ||--|{ TBL_COMPLIANCE : "domain tables (11, unprefixed)"
 ```
 
 - **Schema-per-service**: each service's schema is its primary domain
-  schema - `ledger.accounts`, `payments.instructions`, the openfin8 consent tables,
-  … - and also carries the producer tables (`{leaf}.outbox`,
-  `{leaf}.audit_journal`). Table names carry NO `{svc}_` prefix - the
-  schema itself namespaces them (a table name must never start with
-  its schema name). Queries qualify explicitly (`ledger.accounts`) or
-  resolve via the role search_path; no shared vertical-wide schema
-  exists.
-- **Ownership**: ledger owns schema `ledger`, payments owns schema
-  `payments`; open banking belongs to the OpenFin8 vertical's own database.
-  Cross-service reads go through
-  public APIs, never table grants (a cross-service grant is a defect);
-  each role is granted exactly its own schema.
+  schema - `ledger.accounts`, `payments.instructions`, `lending.loans`,
+  `accounting.journal_entries`, `branch.cashier_sessions`, the openfin8
+  consent tables, … - and also carries the producer tables
+  (`{leaf}.outbox`, `{leaf}.audit_journal`). Table names carry NO
+  `{svc}_` prefix - the schema itself namespaces them (a table name must
+  never start with its schema name). Queries qualify explicitly
+  (`ledger.accounts`) or resolve via the role search_path; no shared
+  vertical-wide schema exists.
+- **Ownership**: ledger owns `ledger`, payments owns `payments`,
+  lending owns `lending`, accounting owns `accounting`, branch owns
+  `branch`; open banking belongs to the OpenFin8 vertical's own
+  database. Cross-service reads go through public APIs, never table
+  grants (a cross-service grant is a defect); each role is granted
+  exactly its own schema.
 - **Roles**: `bank8_ledger_service`, `bank8_payments_service` (shared
-  by payments + worker), the OpenFin8 services hold their own NOBYPASSRLS roles and DSNs
-  `postgres://{role}@…/bank8`, search_path `{leaf}, public`
-  (the `vertical enroll` default - no vertical-wide schema segment).
+  by payments + worker), `bank8_lending_service`,
+  `bank8_accounting_service`, `bank8_branch_service`, and the
+  regulatory roles; the OpenFin8 services hold their own NOBYPASSRLS
+  roles and DSNs `postgres://{role}@…/bank8`, search_path
+  `{leaf}, public` (the `vertical enroll` default - no vertical-wide
+  schema segment).
 - **Producer tables**: `{leaf}.outbox` (NOTIFY `{leaf}_outbox_changed`)
   + `{leaf}.audit_journal` per service - drained by the shell's relay
   (step 8b) and journal pusher (step 8c).
 - Per-table catalogs: `services/ledger/DESIGN.md` §3,
-  `services/payments/DESIGN.md` §3, `../openfin8/openfin8-ca/DESIGN.md` §3 (the OpenFin8 vertical).
+  `services/payments/DESIGN.md` §3, `services/lending/DESIGN.md` §3,
+  `services/accounting/DESIGN.md` §3, `services/branch/DESIGN.md` §3,
+  `../openfin8/openfin8-ca/DESIGN.md` §3 (the OpenFin8 vertical).
 
 ## 4. API Surface
 
@@ -194,8 +289,14 @@ service (see each DESIGN.md §4). The vertical's external contract is:
 
 | Surface | Path prefix | Consumers |
 |---|---|---|
-| Ledger API | `/proxy/ledger/v1/*` | ebank, eteller, admin, open banking (OpenFin8 internal), payments (posting steps) |
+| Ledger API | `/proxy/ledger/v1/*` | ebank, eteller, admin, open banking (OpenFin8 internal), payments/branch/lending/accounting (posting steps) |
 | Payments API | `/proxy/payments/v1/*` (+`v1beta`) | ebank, eteller, admin |
+| Lending API | `/proxy/lending/v1/*` | ebank (borrower), eteller (officer/collections), admin |
+| Accounting API | `/proxy/accounting/v1/*` | admin (RFW), reporting (statement/period reads), eteller (FX rates) |
+| Branch API | `/proxy/branch/v1/*` | eteller (shifts, cash, vault), admin |
+| Reporting API | `/proxy/reporting/v1/*` | admin, eteller |
+| Risk API | `/proxy/risk/v1/*` | admin, reporting |
+| Compliance API | `/proxy/compliance/v1/*` | eteller (alerts/cases), admin |
 | Open-banking provider API (OpenFin8 vertical) | `/fdx/v6/*` (served by `openfin8-ca/us/uk/eu`) | external data recipients |
 | Open-banking recipient/consent | `/proxy/openfin8-ca/v1/*`, `/v1/recipient/*`, `/v1/auth/consent/*` | openfin8-eopenca (recipient app), auth-ui consent host |
 
@@ -203,17 +304,36 @@ service (see each DESIGN.md §4). The vertical's external contract is:
 
 | Family | Service | Stream | Key consumers |
 |---|---|---|---|
-| `ledger` | ledger | `bus:{env}:ledger` | payments (posting callbacks), AI fraud-scan trigger (registered), e2e |
+| `ledger` | ledger | `bus:{env}:ledger` | payments (posting callbacks), accounting (journal projection), AI fraud-scan trigger (registered), e2e |
 | `payments` | payments | `bus:{env}:payments` | embedded worker (instruction re-drive) |
+| `lending` | lending | `bus:{env}:lending` | risk (exposure/arrears input), compliance (delinquency), accounting (loan postings) |
+| `accounting` | accounting | `bus:{env}:accounting` | compliance (`gl:imbalance` alerts), reporting (statement/period inputs) |
+| `branch` | branch | `bus:{env}:branch` | accounting (cash postings), branch reporting |
+| `reporting` | reporting | `bus:{env}:reporting` | e2e, regulator-endpoint operators |
+| `risk` | risk | `bus:{env}:risk` | compliance (breach alerts), reporting (filing inputs) |
+| `compliance` | compliance | `bus:{env}:compliance` | reporting (suspicious-activity filing) |
 
 | `sys` (platform) | consumed | `bus:{env}:sys` | ledger and the OpenFin8 services' env-init consumers |
 
 **Vertical registration** (`vertical-registry.json` +
-`--print-registration`): services ×3 (the re-drive worker is embedded in
-payments) with declarative `event_triggers` (payments instruction
-completion → ledger posting callback; sys service-updated → env-init),
-apps ×4, and per-service `admin_scopes`/`policies`/`m2m_grants`/`pg_roles`/
-`sql_migrations` emitted by each service's `--print-registration`.
+`--print-registration`): **8 services** (ledger, payments, lending,
+accounting, branch, reporting, risk, compliance - the re-drive worker is
+embedded in payments, the cycle worker in lending, the projection worker
+in accounting) with declarative `event_triggers`, **3 apps** (ebank,
+eteller, admin), and per-service
+`admin_scopes`/`policies`/`m2m_grants`/`pg_roles`/`sql_migrations`
+emitted by each service's `--print-registration`.
+
+**Service dependency order** (each depends only on services above it):
+
+| Tier | Services | Depends on |
+|---|---|---|
+| 1 | ledger | - |
+| 2 | payments, branch | ledger |
+| 3 | lending | ledger, payments |
+| 4 | accounting | ledger (journal read + posting API) |
+| 5 | risk, compliance | ledger, payments, lending events |
+| 6 | reporting | compliance, risk, accounting events |
 
 ## 5. Cross-Cutting Concerns
 

@@ -46,13 +46,16 @@
 | 4 | Regulatory reporting | Jurisdiction registry as runtime data; filing calendar; return generation + XBRL/CSV packaging; submission/amendment lifecycle; AML/CTF filing (STR/SAR/CTR/EFTR/LCTR) - the vertical's single filing executor | Bank8:Reporting |
 | 5 | Prudential risk | Continuous exposure measurement from posting/payment events; Basel capital, LCR/NSFR liquidity, IFRS 9 ECL staging; limit monitoring with breach events; declarative stress scenarios | Bank8:Risk |
 | 6 | AML/CTF compliance | KYC/CDD, beneficial ownership, PEP determination, customer risk rating; real-time sanctions screening + transaction monitoring; alert/case lifecycle - detection only, filing via Reporting | Bank8:Compliance |
-| 7 | Product extensibility | Tenant-authored banking behavior (fee hooks, tiered interest, velocity limits, sweeps) compiled to WASM and executed in Sentin8:Func - sandboxed edge functions around the ledger's atomic commit; product changes deploy as data operations, zero core restart | Sentin8:Func + ledger/hooks |
-| 8 | Customer banking app | Sign-up/sign-in, account opening, balances/transactions, transfers, statements, notifications, consent review/revocation | apps/ebank |
-| 9 | Open-banking recipient app | Provider discovery, consent journeys, consented account/transaction data - **owned by the openfin8 vertical as eOpenCA** (openfin8-eopenca) | - |
-| 10 | Branch teller terminal | Customer search/onboarding, CIBA-delegated counter operations (cash/cheque deposits, withdrawals, transfers), receipts, ops cockpit (batches, DLQ, decisions, tasks) | apps/eteller |
-| 11 | Vertical admin console | Single staff console rendering the services' RFW admin pages; service health + per-environment service enablement | apps/admin |
-| 12 | Shared contracts & SDK | Typed wire DTOs and a unified Rust SDK facade (`bank8::{service}`) for internal and third-party integrators | crates/*/contracts, sdk/rust/bank8 |
-| 13 | Quality & delivery gates | UI-only Playwright E2E lifecycle; Debian packaging (.deb with binaries + SQL + registry + app assets) | bank8-e2e, packaging/debian |
+| 7 | **Lending** | Loan products with versioned, simulatable amortization templates; origination (apply/approve/reject); disbursement (full and tranche); repayment with rule-driven allocation; daily accrual; delinquency ageing and collections queue; restructure, re-age, write-off, charge-off; collateral and guarantors | Bank8:Lending |
+| 8 | **Book of account** | Governed chart of accounts; declarative product→GL activity mapping; replayable double-entry journal projected from committed postings; trial balance; profit & loss and balance sheet; period close with retained earnings; FX catalogue and period-end revaluation | Bank8:Accounting |
+| 9 | **Branch operations** | Office hierarchy and staff; tellers with cash limits; cashier sessions with server-generated shift summaries and recorded variance; cash allocation and settlement; vault position; denominational counts; cash in transit | Bank8:Branch |
+| 10 | Product extensibility | Tenant-authored banking behavior (fee hooks, tiered interest, velocity limits, sweeps) compiled to WASM and executed in Sentin8:Func - sandboxed edge functions around the ledger's atomic commit; product changes deploy as data operations, zero core restart | Sentin8:Func + ledger/hooks |
+| 11 | Customer banking app | Sign-up/sign-in, account opening, balances/transactions, transfers, statements, notifications, consent review/revocation; **lending** - apply, track, repay, view loan schedule and loan statement | apps/ebank |
+| 12 | Open-banking recipient app | Provider discovery, consent journeys, consented account/transaction data - **owned by the openfin8 vertical as eOpenCA** (openfin8-eopenca) | - |
+| 13 | Branch teller terminal | Customer search/onboarding, CIBA-delegated counter operations (cash/cheque deposits, withdrawals, transfers), receipts, ops cockpit (batches, DLQ, decisions, tasks); **lending** - officer queue, approve/disburse, collections; **branch** - shift open/close, drawer counts | apps/eteller |
+| 14 | Vertical admin console | Single staff console rendering the services' RFW admin pages; service health + per-environment service enablement | apps/admin |
+| 15 | Shared contracts & SDK | Typed wire DTOs and a unified Rust SDK facade (`bank8::{service}`) for internal and third-party integrators | crates/*/contracts, sdk/rust/bank8 |
+| 16 | Quality & delivery gates | UI-only Playwright E2E lifecycle; Debian packaging (.deb with binaries + SQL + registry + app assets) | bank8-e2e, packaging/debian |
 
 **What the vertical does NOT own (business boundary):**
 
@@ -130,12 +133,62 @@ Product changes are deployments of data, not engineering releases.
 | Notifications | Delivery pushes HMAC-signed webhook notifications per subscription with retry backoff; exhausted deliveries are marked failed for admin triage, never silently dropped. |
 | Certification | `/fdx/v6/certification-metrics` derives data-call and consent-transition evidence from audited traffic for FDX certification review. |
 
-### 3.7 Experiences (apps)
+### 3.7 Lending (Bank8:Lending)
+
+Lending is a product line on the same ledger, not a separate book.
+
+| Capability | Business rule |
+|---|---|
+| Loan products | A lending product declares a versioned schedule template, interest method, day-count convention, allocation order, fee set, and term bounds. A change creates a new version; live loans keep their opening version until explicitly migrated. |
+| Schedule templates | Templates are versioned and simulatable - a preview writes nothing and is journaled, so a product decision has evidence before it reaches a customer. |
+| Origination | Application moves draft → submitted → approved or rejected. Approval requires an audited actor; a loan opens only from an approved application and binds its ledger account in the same flow. |
+| Schedule generation | A schedule must amortize exactly: principal installments sum to the disbursed principal, and the final period absorbs the residual so the balance closes to zero within currency scale. A non-closing schedule is rejected, never plugged. |
+| Disbursement | Full or tranche disbursement posts through the ledger; a tranche cannot exceed remaining commitment. |
+| Repayment | Repayments apply in the product's declared precedence (penalty → fee → interest → principal) and the split is persisted, so every repayment is explainable after the fact. Overpayment becomes a refundable credit balance. |
+| Accrual | Interest accrues daily to an accrual address and is applied at the cycle boundary. Accrual is idempotent per (loan, date) - a cron retry never double-accrues. |
+| Delinquency | A loan is delinquent when an installment is unpaid past due date plus grace. State transitions emit one event each, never one per day, and surface on the collections queue. |
+| Restructure | Rescheduling replaces future unpaid periods; re-ageing resets the delinquency clock. Both are audited and additive - prior schedules remain readable. |
+| Write-off | Write-off posts outstanding principal and interest to the bank's write-off accounts and moves the loan to a terminal state. It is not a delete. |
+| Collateral | Coverage is advisory per product; a shortfall is recorded rather than silently allowed or silently blocked. |
+
+### 3.8 Book of account (Bank8:Accounting)
+
+| Capability | Business rule |
+|---|---|
+| Chart of accounts | A governed tree of GL accounts (asset, liability, equity, income, expense) declaring normal balance. An account with posted lines cannot be deactivated - history stays interpretable. |
+| Activity mapping | Declarative rules bind `(product_type, instruction_type)` to a debit and a credit GL account. A product cannot be activated unless its mappings resolve to active accounts - misconfiguration is caught at launch, not at a customer's posting. |
+| Journal projection | Each committed posting projects to exactly one journal entry per environment; the projection is idempotent per ledger posting id, so replay and re-projection never double-count. |
+| Balance proof | Debits equal credits per entry. A violation raises `gl:imbalance` and fails the trial balance rather than presenting a plausible wrong number. |
+| Statements | Trial balance per period; profit & loss for a period; balance sheet as of a date. A non-balancing trial balance is a `409`, not a tolerated state. |
+| Period close | Closing rolls the period result into retained earnings and locks the period. A re-run does not double-roll; reopening is audited. |
+| FX catalogue | Rates are effective-dated and append-only - a historical rate is never rewritten, because prior statements must reproduce exactly. |
+| Revaluation | Period-end unrealized revaluation posts through the ledger's public API, idempotently per (period, account, currency). Accounting never writes money directly. |
+
+The service is a **deterministic projection of the ledger's committed
+journal**, not a co-writer of the posting transaction. The ledger keeps
+atomicity; Accounting derives the financial interpretation - which means
+the book can be rebuilt from genesis at any time, and an accounting
+outage can never block a payment.
+
+### 3.9 Branch operations (Bank8:Branch)
+
+| Capability | Business rule |
+|---|---|
+| Office hierarchy | Offices form a tree with a dot-path, so a subtree is a prefix query. An office with open sessions or assigned staff cannot be deactivated. |
+| Staff | A staff record belongs to one office; a transfer is audited. Staff are business records, not credentials - identity stays with the platform. |
+| Tellers | A teller carries per-transaction and per-shift cash limits, enforced before a posting rather than reported afterwards. |
+| Cashier sessions | Cash cannot move without an open session at the source. A close records a counted figure per denomination; the variance is stored, never adjusted away. |
+| Shift summary | Generated server-side from recorded movements and immutable once the session closes; a correction is a new audited adjustment. |
+| Cash allocation | Every allocation is a ledger posting between drawer, vault, and clearing accounts, and cannot exceed available cash or the teller's limit. |
+| Vault position | Derived from allocation and settlement movements - never typed in. |
+| Cash in transit | Funds move to a suspense position and land at the destination only on receipt, so an unreceived transfer is visible and aged rather than lost. |
+
+### 3.10 Experiences (apps)
 
 | App | Persona | Capability rules |
 |---|---|---|
-| ebank | Retail customer | Self-service onboarding, account opening (any active ledger product - the catalog is data, not an enum), transfers (idempotent by construction), statements via signed URLs, consent view/revoke; no credential ever reaches the client. |
-| eteller | Branch teller | Customer search/onboarding run on the staff token; all customer operations ride customer-approved CIBA delegation (`act` = teller), time-boxed and audited; internal accounts resolve staff-only. |
+| ebank | Retail customer | Self-service onboarding, account opening (any active ledger product - the catalog is data, not an enum), transfers (idempotent by construction), statements via signed URLs, consent view/revoke; **lending** - apply for a product, track the decision, view the schedule, repay, download a loan statement; no credential ever reaches the client. |
+| eteller | Branch teller | Customer search/onboarding run on the staff token; all customer operations ride customer-approved CIBA delegation (`act` = teller), time-boxed and audited; internal accounts resolve staff-only; **lending** - officer queue, approve, disburse, capture repayments, collections worklist; **branch** - shift open/close, drawer counts, shift summary. |
 | admin | Bank staff | One console for the whole vertical: services' RFW admin pages, service health, per-environment service enablement; every mutation admin-scoped and audited upstream. |
 
 ## 4. Business Events (Outbound)
@@ -147,6 +200,9 @@ platform trigger (event naming: `bank8:{service}:{resource}:{operation}`):
 |---|---|---|---|
 | `bank8:ledger:*` | Bank8:Ledger | 30 resource types | every account/product/posting/schedule/adjustment lifecycle change - downstream recon, statement triggers, AI fraud-scan hook |
 | `bank8:payments:*` | Bank8:Payments | 25 resource types (+ specific flows: retried/cancelled/repaired/wasm-migrated) | instruction lifecycle, card/cardholder lifecycle, rules publishing, files, decisions - drive the embedded re-drive worker and downstream consumers |
+| `bank8:lending:*` | Bank8:Lending | 11 resource types | application decisions, loan open/disburse/repay/accrue, delinquency transitions, restructure, write-off - drive Risk, Compliance, and Accounting |
+| `bank8:accounting:*` | Bank8:Accounting | 9 resource types | GL account and mapping changes, journal projection, period close/reopen, FX rates, revaluation, `gl:imbalance` - drive Compliance alerting and Reporting inputs |
+| `bank8:branch:*` | Bank8:Branch | 8 resource types | office/staff/teller changes, cashier open/close, cash allocated/settled, variance, vault transfers - drive Accounting and branch reporting |
 | `bank8:open-ca:*` | OpenFin8 | 16 resource types | consent granted/revoked/expired, recipient registrations, PIP parties, notification subscriptions - drive recipient-side reconciliation |
 
 **Inbound (consumed):**

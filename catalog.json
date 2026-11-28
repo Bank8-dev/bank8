@@ -33,5 +33,26 @@
     "database_env_vars": [
       "BANK8_COMPLIANCE_DATABASE_URL"
     ]
+  },
+  {
+    "service_type": "bank8:accounting",
+    "binary": "bank8-accounting",
+    "database_env_vars": [
+      "BANK8_ACCOUNTING_DATABASE_URL"
+    ]
+  },
+  {
+    "service_type": "bank8:lending",
+    "binary": "bank8-lending",
+    "database_env_vars": [
+      "BANK8_LENDING_DATABASE_URL"
+    ]
+  },
+  {
+    "service_type": "bank8:branch",
+    "binary": "bank8-branch",
+    "database_env_vars": [
+      "BANK8_BRANCH_DATABASE_URL"
+    ]
   }
 ]
