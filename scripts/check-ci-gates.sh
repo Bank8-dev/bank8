@@ -49,6 +49,17 @@ for repo in "${REPOS[@]}"; do
         grep -E "^(error|warning)" /tmp/ci-gate-$repo.log | head -6 | sed 's/^/        /' >&2
         fail=1
     fi
+
+    # ...and the same for TEST targets, which CI compiles separately. An unused
+    # import or a needless `mut` inside tests/ fails the gate while the library
+    # build stays clean - caught only by building the test targets.
+    if ! (cd "$BANK8/$repo" && SQLX_OFFLINE=true CARGO_BUILD_WARNINGS=deny \
+            cargo test --workspace --locked --no-run \
+            >/tmp/ci-gate-test-$repo.log 2>&1); then
+        echo "FAIL: $repo test targets do not pass CI's build gate" >&2
+        grep -E "^(error|warning)" /tmp/ci-gate-test-$repo.log | head -6 | sed 's/^/        /' >&2
+        fail=1
+    fi
 done
 
 if [ "$fail" -ne 0 ]; then
