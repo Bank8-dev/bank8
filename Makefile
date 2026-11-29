@@ -91,10 +91,9 @@ test-openapi: ## Run every bank8 drift-guard test (OAPEC §4.8 — router↔spec
 # fragments into a temp aggregate in /tmp, so the CLI's own vertical-root
 # fallback (target/release under the registry's parent dir) can never see
 # this group's dev builds — binary resolution depends entirely on
-# SENTIN8_CAPTAIN_BINARY_PREFIX. This export also overrides any ambient
+# Binary paths are enrollment-recorded (BINPATH-1: captain:binary:{service_type}).
 # mis-set variable (a bare repo ROOT dir contains no binary files).
 enroll: ## Enroll every bank8 repo (composable registration, RS §6)
-	@export SENTIN8_CAPTAIN_BINARY_PREFIX="$(PREFIX)"; \
 	cd ../sentin8/sentin8-cli && $(call stamp_env,sentin8-cli) $(CARGO) run --bin sentin8-cli -- vertical enroll \
 		$(patsubst %,../../bank8/bank8-%,$(SERVICES)) \
 		$(patsubst %,../../bank8/bank8-%,$(APPS))
@@ -143,8 +142,6 @@ ROOT_ENV := $(TREE_ROOT)/.env
 BINARY_DIR = $(if $(RELEASE),release,debug)
 CLI_BIN := $(firstword $(wildcard $(CLI_DIR)/target/$(BINARY_DIR)/sentin8-cli))
 CLI_RUN = $(if $(CLI_BIN),$(CLI_BIN),cargo run --quiet --manifest-path $(CLI_DIR)/Cargo.toml --bin sentin8-cli --)
-PREFIX_DIRS := $(wildcard $(PLATFORM)/sentin8-*/target/$(BINARY_DIR)) $(abspath $(wildcard */target/$(BINARY_DIR)))
-PREFIX := $(subst $(SPACE),:,$(strip $(PREFIX_DIRS:%=%)))
 
 define group_rundir
 export SENTIN8_RUN_DIR="$(TREE_ROOT)/.run"; \
@@ -154,7 +151,6 @@ endef
 
 start: ## Start THIS group: platform base + bank8, or bank8-only under the core appliance
 	@test -f $(ROOT_ENV) || { echo "ERROR: no $(ROOT_ENV) — copy .env.example" >&2; exit 1; }
-	@export SENTIN8_CAPTAIN_BINARY_PREFIX="$(PREFIX)"; \
 	export SENTIN8_PG_POOL_MAX=$${SENTIN8_PG_POOL_MAX:-8}; \
 	set -a; . $(ROOT_ENV); set +a; \
 	$(group_rundir); \
