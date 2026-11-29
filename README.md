@@ -160,10 +160,10 @@ graph TD
   Sentin8:Func, orchestration → Sentin8:Flow; the services implement
   only proxy-back handlers. Rejected: embedding a scripting engine in
   the ledger's transaction loop - tenant code would sit inside the
-  money-movement path; the Func split keeps extension code outside
+  money-movement path; the Func split keeps edge-function code outside
   the core's blast radius. Rejected: embedding a scripting engine in
   the ledger's transaction loop - it would put tenant code inside the
-  money-movement path; the Func split keeps extension code out of the
+  money-movement path; the Func split keeps edge-function code out of the
   blast radius of the core.
 - **Rejected: a monolithic "banking" service** - the
   ledger/payments split keeps money movement (ledger) separate

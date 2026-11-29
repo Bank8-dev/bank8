@@ -88,7 +88,7 @@ Product changes are deployments of data, not engineering releases.
 | Polyglot authoring | First-class targets are Rust and TypeScript; any language producing standard WASM works - no proprietary scripting language, no vendor lock-in. |
 | Product versioning | Every product version owns a WASM registry entry (sha256 hash, size, language, declared hooks, per-version parameters) with a pending → active pointer - activating a new version needs no core restart. |
 | Safe rollout | Modules pass upload validation, then a synthetic-state simulation (`POST /v1/contracts/simulate`, journaled, no domain writes) before activation - payment logics can migrate inline hooks to Func modules in one call (`POST /v1/logics/{id}/migrate-wasm`). |
-| Extension discipline | A hook moves money only by re-entering the posting pipeline via the proxy-back endpoint - unbalanced batches are still rejected, idempotency keys still dedupe; extension never relaxes a core invariant. |
+| Edge-function discipline | A hook moves money only by re-entering the posting pipeline via the proxy-back endpoint - unbalanced batches are still rejected, idempotency keys still dedupe; an edge function never relaxes a core invariant. |
 | Zero-downtime | Module lifecycle is draft → active → deprecated; activating supersedes the running version with no service restart, so fee/pricing updates are mid-day data operations, not change windows. |
 
 ### 3.3 Core banking (Bank8:Ledger)
@@ -254,7 +254,7 @@ platform trigger (event naming: `bank8:{service}:{resource}:{operation}`):
     sealed DPoP key reference).
 12. **Drafts never execute** - unpublished rule versions cannot affect
     payment outcomes; simulators are explicit, production-parity paths.
-13. **Extension code stays outside the core's blast radius** - tenant
+13. **Edge-function code stays outside the core's blast radius** - tenant
     hooks run as sandboxed WASM on Sentin8:Func, never in the ledger's
     transaction loop; a hook can only act on money through the same
     validated posting pipeline every internal caller uses.

@@ -490,7 +490,7 @@ emitted by each service's `--print-registration`.
 - **TLS**: in-process PQ-TLS; `X-Sentin8-*` headers are the only
   tenant source; service ports are auto-assigned (proxy is the single
   ingress).
-- **Product extension (WASM edge functions)**: tenant logic never runs
+- **Product edge functions (WASM on Sentin8:Func)**: tenant logic never runs
   inside a vertical service - the ledger calls Sentin8:Func around its
   atomic commit and serves only the proxy-back host-function endpoint;
   the Func sandbox (fuel, memory, epoch deadline, import allowlist)
