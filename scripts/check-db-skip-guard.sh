@@ -25,13 +25,18 @@ say() { printf '  %s\n' "$1"; }
 echo "── DB-skip guard ──"
 
 # 1. Every DB suite must consult the opt-in, not merely print and return.
+#
+# Selected by CONTENT (any test file that builds a pool), not by filename: the
+# suites are not all called db_*.rs - money_path.rs and core_forwarding.rs are
+# just as database-backed, and selecting by name missed them when the CI rule
+# was introduced.
 suites=()
 while IFS= read -r f; do
     suites+=("$f")
-done < <(find "$BANK8" -path '*/tests/db_*.rs' -type f | sort)
+done < <(grep -rl 'fn required_dsn' "$BANK8"/bank8-*/tests/*.rs 2>/dev/null | sort)
 
 if [ ${#suites[@]} -eq 0 ]; then
-    echo "  FAIL: no DB test suites found (expected tests/db_*.rs)" >&2
+    echo "  FAIL: no DB test suites found (expected tests with required_dsn)" >&2
     exit 1
 fi
 
@@ -39,6 +44,11 @@ for f in "${suites[@]}"; do
     rel="${f#"$BANK8"/}"
     if ! grep -q 'BANK8_TEST_ALLOW_DB_SKIP' "$f"; then
         say "FAIL $rel does not honour BANK8_TEST_ALLOW_DB_SKIP"
+        failed=1
+    elif ! grep -q 'var("CI")' "$f"; then
+        # CI has no database by construction, so the suite must recognise it
+        # there. Without this the suite fails closed on every push.
+        say "FAIL $rel does not recognise CI as a database-free context"
         failed=1
     else
         say "ok   $rel"
@@ -53,7 +63,7 @@ if [ -d "$probe" ]; then
     out="$(
         cd "$probe" \
         && env -u BANK8_ACCOUNTING_DATABASE_URL -u DATABASE_URL \
-               -u BANK8_TEST_ALLOW_DB_SKIP \
+               -u BANK8_TEST_ALLOW_DB_SKIP -u CI \
                cargo test --offline --test db_invariants 2>&1
     )"
     if printf '%s' "$out" | grep -q 'test result: ok'; then
