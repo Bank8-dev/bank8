@@ -221,7 +221,7 @@ erDiagram
     BANK8_DB ||--|| SCHEMA_REPORTING : "schema reporting"
     BANK8_DB ||--|| SCHEMA_RISK : "schema risk"
     BANK8_DB ||--|| SCHEMA_COMPLIANCE : "schema compliance"
-    SCHEMA_LEDGER ||--|{ TBL_LEDGER : "domain tables (44, unprefixed)"
+    SCHEMA_LEDGER ||--|{ TBL_LEDGER : "domain tables (47, unprefixed)"
     SCHEMA_LEDGER ||--|{ PROD1 : "ledger.outbox + ledger.audit_journal"
     SCHEMA_PAYMENTS ||--|{ TBL_PAYMENTS : "domain tables (55, unprefixed)"
     SCHEMA_PAYMENTS ||--|{ PROD2 : "payments.outbox + payments.audit_journal"
@@ -267,6 +267,61 @@ erDiagram
   `services/payments/DESIGN.md` §3, `services/lending/DESIGN.md` §3,
   `services/accounting/DESIGN.md` §3, `services/branch/DESIGN.md` §3,
   `../openfin8/openfin8-ca/DESIGN.md` §3 (the OpenFin8 vertical).
+
+### Pro-rata allocation (interest, distributions, fee splits)
+
+Three capabilities now divide a fixed sum between parties: deposit interest by
+balance, equity distributions by share-days, and fee allocation. They must all
+obey the same rule, so it is stated once at the vertical level rather than
+repeated per service.
+
+**The rule: allocate by remainder, never by independent rounding.**
+
+Rounding each party's share independently loses or creates money. Three holders
+of a 100.00 distribution are each owed 33.333; rounding gives 33.33 three times,
+so 99.99 is distributed and a cent is stranded - every period, forever. Rounding
+up instead pays 100.02, more than was declared. The correct construction floors
+each share, then distributes the leftover currency units to the largest
+fractional parts (largest-remainder / Hamilton), with a deterministic tie-break
+so a rerun over the same inputs allocates identically.
+
+Two implementation notes that are easy to get wrong:
+
+- A true floor means `RoundingStrategy::ToZero`, not `round_dp`. `round_dp` is
+  half-up and can round a share UP; clamping that with `.min(exact)` returns the
+  unrounded value and leaves a party with more decimal places than the currency
+  has.
+- The leftover must be quantised to the currency step before it is handed out,
+  and the distribution loop bounded. A caller passing more precision than the
+  scale must not leave a leftover that is not a whole number of steps - inside
+  COB that is a hang, not an error.
+
+**What the reference implementation does, and why we do not copy it.** Apache
+Fineract's dividend payout (`ShareProductDividendAssembler.calculateDividends`)
+computes `amountPerShareDay` as a `double` and multiplies per account:
+
+```java
+double amountPerShareDay = amount.doubleValue() / numberOfShareDays;
+double amountForAccount = numberOfShareDaysPerAccount * amountPerShareDay;
+```
+
+That is floating-point money, which bank8 forbids outright (invariant 10), and
+it does not guarantee the per-account amounts sum to the declared `amount` - the
+stranded-cent problem arrives through the double division instead of being
+solved. We take Fineract's *entitlement basis* (see below) and reject its
+*arithmetic*.
+
+**Entitlement basis: share-days, not a snapshot.** For distributions, the
+quantity a holder is entitled to is the days-held within the declared period,
+not the units held on the record date. Fineract is right about this: it walks
+each account's purchase/redeem transactions and accumulates
+`days_between(segments) * shares_held`, clipped at the period start so a new
+purchase cannot earn the whole period. Paying an end-of-period snapshot pays a
+holder who bought the day before the record date as if they had held from the
+start. bank8 computes entitlement the same way - from the holding span clipped
+into the period - and documents the limitation that top-ups inside a period are
+weighted by the holding's open date rather than by each individual purchase
+until an equity transaction ledger exists.
 
 ## 4. API Surface
 

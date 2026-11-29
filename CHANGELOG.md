@@ -9,11 +9,20 @@
   units as a weight rather than money), `ledger.equity_distributions` records the
   declaration, and `ledger.equity_distribution_lines` records the immutable
   per-holder split.
-- **The split is exact.** Per-holder rounding either strands a cent on the
-  liability every period or pays out more than was declared. `src/equity.rs`
-  splits by largest remainder, so the parts sum to the declared amount exactly,
-  with a deterministic tie-break so a rerun allocates identically. A property
-  sweep asserts the invariant across many unit weightings.
+- **Entitlement is share-days, not a snapshot.** A holder is entitled to the
+  portion of the period they actually held, measured in share-days
+  (`units x days held`) clipped into an explicit `period_start`/`period_end`.
+  A holder present for one day of ninety receives one ninetieth; a holder who
+  bought the day before the record date earns that day only. This follows the
+  reference implementation's entitlement basis - the common error it avoids is
+  paying an end-of-period snapshot, which over-pays the recent buyer.
+- **The split is exact, and deliberately not the reference's arithmetic.** The
+  reference divides with a `double`, which is floating-point money and does not
+  guarantee the per-account amounts sum to the declared amount. `src/equity.rs`
+  splits exact decimals by largest remainder, so the parts sum to the declared
+  amount to the last cent, with a deterministic tie-break so a rerun allocates
+  identically. A property sweep asserts this across unit weightings *and*
+  staggered entry dates.
 - **Declared once per class per period.** The declaration is claimed by an INSERT
   under `UNIQUE (env_id, class, period)`, so a Cron retry, a concurrent run or a
   manual replay collides and pays nothing further. This matters because the

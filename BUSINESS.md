@@ -105,6 +105,8 @@ Product changes are deployments of data, not engineering releases.
 | Trail | Every change lands in a checksum-chained, replayable journal plus a fail-closed audit trail. |
 | Bulk & control | Account migrations/update batches with per-item retry; processing groups pause/resume batch windows. |
 | Seeded plumbing | Internal counterparty accounts (interest, fee, penalty, teller cash/cheque/clearing/suspense) are seeded per denomination when the ledger is enabled - every booked amount has a real counterparty account. |
+| Equity & distributions | Equity is held in classes (ordinary/preference) and registered per holder account - one live holding per account+class. A declared distribution pays each holder **pro rata to share-days held within the period**, not to a snapshot: a holder present for 1 day of 90 is entitled to 1/90. The split is exact in decimal, so the parts sum to the declared amount to the last cent. One declaration per class per period. Payout debits retained earnings (profit leaving equity, not an expense); withheld tax posts to a liability, never income. |
+| Deferred & withheld amounts | Revenue received before the service is delivered is held as unearned income and recognised over the service period; tax withheld from a customer posts to a liability the bank holds for the revenue authority. Neither is recognised as revenue on receipt. |
 
 ### 3.5 Payment orchestration (Bank8:Payments)
 
@@ -238,7 +240,14 @@ platform trigger (event naming: `bank8:{service}:{resource}:{operation}`):
 9. **Every row is tenant-isolated** - FORCE-RLS on `env_id` across all 114
    domain tables, with holder-scoping on customer-held records.
 10. **Money is exact** - `rust_decimal` end to end; the JSON wire format is a
-    decimal string.
+    decimal string. Exactness has consequences beyond storage: any operation that
+    DIVIDES a fixed sum between parties must allocate by remainder so the parts
+    sum to the whole. Rounding each party independently either strands a residual
+    that never clears or pays out more than was declared, and floating-point
+    division makes it worse - a `double` split of a declared amount does not
+    reliably reproduce that amount. Pro-rata splits (interest, distributions,
+    fee allocation) use exact decimal arithmetic and a largest-remainder
+    distribution of the leftover.
 11. **Secrets are referenced, never stored** - provider tokens, recipient
     keys, and notification secrets live as secret references (including the
     sealed DPoP key reference).
