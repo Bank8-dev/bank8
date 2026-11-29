@@ -48,7 +48,7 @@ build-services: build-sdk ## Build every bank8 service repo
 	done
 
 test: ## Run the SDK + shared harness tests and per-service suites (fails on any failure)
-	@./scripts/check-fmt-clean.sh || exit 1
+	@./scripts/check-ci-gates.sh || exit 1
 	@./scripts/check-db-skip-guard.sh || exit 1
 	@cd bank8-sdk && $(call stamp_env,bank8-sdk) $(CARGO) test || exit 1
 	@echo "=== bank8-policy-harness ==="
