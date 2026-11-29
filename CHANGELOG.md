@@ -1,5 +1,33 @@
 # Changelog - bank8
 
+## [Unreleased] - LEDG: equity holdings and profit distribution
+
+- **Equity can now be distributed, not just represented.** The ledger already
+  carried equity as a balance-sheet account type, so it could show capital; what
+  it could not express is who holds it and how a declared dividend reaches them.
+  `ledger.equity_holdings` records the register (one live row per account+class,
+  units as a weight rather than money), `ledger.equity_distributions` records the
+  declaration, and `ledger.equity_distribution_lines` records the immutable
+  per-holder split.
+- **The split is exact.** Per-holder rounding either strands a cent on the
+  liability every period or pays out more than was declared. `src/equity.rs`
+  splits by largest remainder, so the parts sum to the declared amount exactly,
+  with a deterministic tie-break so a rerun allocates identically. A property
+  sweep asserts the invariant across many unit weightings.
+- **Declared once per class per period.** The declaration is claimed by an INSERT
+  under `UNIQUE (env_id, class, period)`, so a Cron retry, a concurrent run or a
+  manual replay collides and pays nothing further. This matters because the
+  scheduled loop reaches the branch once per account in scope.
+- **A distribution is not an expense.** Payout debits Retained Earnings (profit
+  leaving equity), not a cost account.
+- **Withholding at source reuses the tax module** and posts to Tax Payable, never
+  income. `TaxableBase::Dividends` is a distinct base, and the two are kept
+  apart: configuring dividend withholding does not start taxing interest, and
+  vice versa. Both directions are asserted.
+- **Backlog corrected.** The "still open" line claimed equity was not attempted;
+  it now points at EQU-1, with EQU-2 (true syndication) and LOS-1 (the
+  origination stub, which is the sharper gap) recorded in priority order.
+
 ## [Unreleased] - LEDG: fee recognition and withholding tax
 
 - **Fee amortisation.** A fee charged before the service is delivered
