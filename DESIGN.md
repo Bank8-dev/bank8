@@ -268,6 +268,41 @@ erDiagram
   `services/accounting/DESIGN.md` §3, `services/branch/DESIGN.md` §3,
   `../openfin8/openfin8-ca/DESIGN.md` §3 (the OpenFin8 vertical).
 
+### What a posting batch can and cannot validate
+
+Worth stating at the vertical level, because the wrong answer was implemented
+once and rejected legitimate money.
+
+Every posting instruction carries its own two legs: the engine debits
+`debit_account` and credits `credit_account` by the same amount,
+**unconditionally**. Conservation is therefore a property of each instruction, not
+of a batch, and the sum of all leg deltas across any batch is zero by
+construction.
+
+An earlier batch check did not accept that. It summed a debit-direction column and
+a credit-direction column across the batch, using `instruction_type` to choose the
+column, and required the totals to match. Two consequences:
+
+- **It refused legitimate batches.** Paying N shareholders is N `TRANSFER_OUT`
+  instructions; a fee run charging N accounts is N `FEE_APPLICATION`s; a batch of N
+  deposits is N credit-typed ones. All conserve on their own legs, all landed in
+  one column, and all were rejected. No multi-holder dividend could be posted.
+- **It was satisfied by relabelling.** Two same-direction payouts, one labelled
+  `DEPOSIT`, passed the sum. A check a caller can pass by renaming an instruction
+  enforces nothing.
+
+What a batch *can* prove, and what is now checked, is that no instruction's two
+legs are the same position: that books a transaction and a debit/credit pair while
+moving no money - present in every report, absent from the balances.
+
+**The practical rule that follows.** A single instruction has exactly one credit
+leg, so "debit the customer 100, credit income A 60, credit income B 40" cannot be
+written as two instructions - the second would debit the customer again. A split
+across two destinations must route through a clearing account, and each
+instruction then conserves on its own legs. Multi-participant movements (a
+dividend, a syndicated drawdown) are N whole instructions, each with its own
+counterparty, posted in one atomic batch.
+
 ### Pro-rata allocation (interest, distributions, fee splits)
 
 Three capabilities now divide a fixed sum between parties: deposit interest by

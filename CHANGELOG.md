@@ -1,5 +1,30 @@
 # Changelog - bank8
 
+## [Unreleased] - LEDG: the posting-batch check was validating the wrong thing
+
+- **A multi-holder dividend could not be posted.** Every instruction carries its
+  own two legs, so conservation holds *per instruction* whatever the
+  `instruction_type` says. The batch check nevertheless summed a debit-direction
+  column against a credit-direction column and required them to match. Paying N
+  shareholders is N `TRANSFER_OUT` instructions: all debit-typed, so the columns
+  were `N x amount` against zero and the whole batch was refused. A fee run
+  charging many accounts and a batch of N deposits failed the same way, in the
+  opposite direction.
+- **The check was also satisfiable by relabelling.** Two same-direction payouts,
+  one mislabelled `DEPOSIT`, passed the sum - while under the type-directed rule
+  the asynchronous path would have credited that instruction's own *source*
+  account. A validation a caller satisfies by renaming enforces nothing.
+- **Now it checks what a batch can prove**: that no instruction debits and credits
+  the same position, which books a transaction and a debit/credit pair while
+  moving no money - visible in every report, invisible in the balances.
+- **Documented consequence.** A single instruction has one credit leg, so a split
+  across two destinations must route through a clearing account rather than be
+  written as two instructions against the same source.
+- **Syndication now posts one atomic batch.** A syndicated drawdown or repayment
+  previously made one ledger call per participant, so a failure part-way through
+  left the movement half-applied with nothing to retry against. Both paths now
+  submit a single `instructions` array, which the ledger commits all-or-nothing.
+
 ## [Unreleased] - LND: syndication shares and movement allocation
 
 - **Every money movement on a syndicated loan is allocated across its lenders.**
