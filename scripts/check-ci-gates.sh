@@ -53,10 +53,14 @@ for repo in "${REPOS[@]}"; do
     # ...and the same for TEST targets, which CI compiles separately. An unused
     # import or a needless `mut` inside tests/ fails the gate while the library
     # build stays clean - caught only by building the test targets.
-    if ! (cd "$BANK8/$repo" && SQLX_OFFLINE=true CARGO_BUILD_WARNINGS=deny \
-            cargo test --workspace --locked --no-run \
+    # ACTUALLY RUN the tests, not just compile them. Compiling caught missing
+    # imports; it does not catch a test whose ASSERTION is stale. One such test
+    # passed here and failed on CI because it asserted the OLD batch-validation
+    # semantics that had just been corrected - the local guard never ran it.
+    if ! (cd "$BANK8/$repo" && SQLX_OFFLINE=true CI=true CARGO_BUILD_WARNINGS=deny \
+            cargo test --workspace --locked \
             >/tmp/ci-gate-test-$repo.log 2>&1); then
-        echo "FAIL: $repo test targets do not pass CI's build gate" >&2
+        echo "FAIL: $repo tests do not pass" >&2
         grep -E "^(error|warning)" /tmp/ci-gate-test-$repo.log | head -6 | sed 's/^/        /' >&2
         fail=1
     fi
