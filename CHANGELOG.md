@@ -1,5 +1,34 @@
 # Changelog - bank8
 
+## [Unreleased] - LND: syndication shares and movement allocation
+
+- **Every money movement on a syndicated loan is allocated across its lenders.**
+  `lending/src/syndication.rs` splits a drawdown, repayment, interest, fee or
+  write-off by the participants' shares - including the bank's own lead share,
+  which is an ordinary participant row and never "the remainder". A write-off is
+  shared in proportion rather than falling entirely on the lead bank.
+- **Shares are effective-dated and a movement allocates by the shares in force
+  on its own date**, not today's register. `[effective_from, effective_to)` with
+  the end exclusive, so a sell-down dated X and its replacement starting X do not
+  both apply on X - that boundary is asserted by test. A participant who joined
+  later is not credited for an earlier repayment; one who left still is.
+- **One implementation, not two.** The largest-remainder split is now
+  `bank8::money::allocate` in the SDK, consumed by both ledger's equity module and
+  lending's syndication. Extracted because the two live in different services: the
+  alternatives were a service-to-service crate dependency (forbidden) or a copy in
+  each - and a copy is how one gets fixed and the other does not, with money as
+  the failure mode. Equity was refactored to delegate, behaviour-preserving.
+- **Schema.** `lending.syndication_shares` and `lending.syndication_allocations`,
+  both FORCE-RLS, with `UNIQUE (loan_transaction_id, participant_account_id)` as
+  the idempotency spine so a replayed movement cannot pay a participant twice,
+  plus window and fraction CHECK constraints.
+- **No reference implementation exists.** Fineract's `fineract-investor` is
+  whole-loan *sale* to one external owner (0% or 100%), so there is no per-loan
+  share and no allocation to copy; the design was reasoned and recorded before any
+  code, which is what surfaced the sell-down/date questions early.
+- **Still open:** wiring the allocation into the live repayment and disbursement
+  paths, and participant onboarding.
+
 ## [Unreleased] - CAPT: services report their version again
 
 - **Three services returned no version.** `bank8-accounting`, `bank8-branch`

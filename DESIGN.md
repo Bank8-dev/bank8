@@ -335,8 +335,11 @@ The rules that make it correct:
   this effective-dating exists to prevent.
 - **Allocate by remainder, exactly as distributions do.** A 1000.00 repayment
   across three equal shares is 333.33 each and one cent short; the leftover goes
-  to the largest fractional part. `equity::allocate` is the same arithmetic with
-  a different weight, so the construction is shared rather than re-derived.
+  to the largest fractional part. This is not two implementations that agree: it
+  is **one** - `bank8::money::allocate` in the SDK, consumed by both
+  `bank8-ledger`'s equity module and `bank8-lending`'s syndication module. A
+  copy in each service is how one gets fixed and the other does not, with money
+  as the failure mode, and a service-to-service crate dependency is forbidden.
 - **The bank's own share is a participant row.** Treating it as "the remainder"
   works until a participant is added mid-loan and silently changes it.
 - **Disbursement is funded, not created.** A syndicated drawdown debits each
