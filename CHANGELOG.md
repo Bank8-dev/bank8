@@ -1,5 +1,27 @@
 # Changelog - bank8
 
+## [Unreleased] - CAPT: services report their version again
+
+- **Three services returned no version.** `bank8-accounting`, `bank8-branch`
+  and `bank8-lending` answered `GET /v1/health` with only `{status, service}`.
+  Sentin8:Captain's monitor reads the top-level `version` and `build` keys off
+  that response to fill the VERSION column in `make status`, so all three showed
+  blank - while being healthy and serving traffic, which is why nothing failed
+  and it went unnoticed. All three now return the SDK's canonical `LiveHealth`
+  (the shape `bank8-ledger` already used), so the fields are type-checked rather
+  than assembled by hand.
+- **Guarded.** `scripts/check-health-version.sh` asserts every health handler
+  reports both `build_info::id()` and `build_info::build_hash()`, is wired into
+  `make test`, and was proven to fail by removing `version` from one service. It
+  inspects the handler *body* rather than the file, because a file-level grep
+  matched an unrelated `healthcheck_*` test and produced a false failure.
+- **Syndication designed, not built.** No open-source reference models true
+  syndication: Apache Fineract's `fineract-investor` is whole-loan sale to an
+  external asset owner (0% or 100%), with no per-loan share and therefore no
+  allocation to copy. The design - allocation per movement by effective-dated
+  shares, the bank's lead share as an explicit participant - is recorded in
+  `DESIGN.md` and `BUSINESS.md` for review before implementation.
+
 ## [Unreleased] - LEDG: equity holdings and profit distribution
 
 - **Equity can now be distributed, not just represented.** The ledger already

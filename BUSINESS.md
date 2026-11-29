@@ -152,6 +152,7 @@ Lending is a product line on the same ledger, not a separate book.
 | Restructure | Rescheduling replaces future unpaid periods; re-ageing resets the delinquency clock. Both are audited and additive - prior schedules remain readable. |
 | Write-off | Write-off posts outstanding principal and interest to the bank's write-off accounts and moves the loan to a terminal state. It is not a delete. |
 | Collateral | Coverage is advisory per product; a shortfall is recorded rather than silently allowed or silently blocked. |
+| Syndication | A loan can be funded by more than one lender: each participant, **including the bank's own lead share**, holds an effective-dated percentage of the loan. Every money movement - drawdown, repayment, interest, fee, write-off - is allocated across participants in force **on the movement's date**, and the parts sum to the movement exactly. A participant selling down mid-loan changes the shares from a date forward and never rewrites movements already allocated. Disbursement is *funded* by the participants, not created: a syndicated drawdown draws on each participant's funding account, so the money path stays conserved. |
 
 ### 3.8 Book of account (Bank8:Accounting)
 

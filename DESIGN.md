@@ -311,6 +311,48 @@ stranded-cent problem arrives through the double division instead of being
 solved. We take Fineract's *entitlement basis* (see below) and reject its
 *arithmetic*.
 
+**Syndication: allocation per movement, by effective-dated shares**
+
+No open-source reference models this. Apache Fineract's `fineract-investor`
+module is *whole-loan sale to an external asset owner* (0% or 100%, with a
+`purchase_price_ratio` and a BUYBACK state), not syndication: there is no
+per-loan share, and therefore no allocation of a repayment across owners. So the
+design below is reasoned rather than copied, and is recorded here for review
+before it is built.
+
+The model has three facts:
+
+| Table | What it is |
+|---|---|
+| `lending.syndication_shares` | `(loan_id, participant_account_id, share_fraction, effective_from, effective_to)`. Effective-dated, because a participant can sell down mid-loan without rewriting history |
+| `lending.syndication_allocations` | One row per `(movement, participant)` - the exact split of a drawdown, repayment, interest, fee or write-off. The idempotency spine |
+| participant registry | An external lender is an account like any other; the bank's own lead share is an ordinary participant row, never an implicit remainder |
+
+The rules that make it correct:
+
+- **The shares in force on the movement's date are the ones that allocate it.**
+  Not today's shares. A movement allocated under a stale register is the defect
+  this effective-dating exists to prevent.
+- **Allocate by remainder, exactly as distributions do.** A 1000.00 repayment
+  across three equal shares is 333.33 each and one cent short; the leftover goes
+  to the largest fractional part. `equity::allocate` is the same arithmetic with
+  a different weight, so the construction is shared rather than re-derived.
+- **The bank's own share is a participant row.** Treating it as "the remainder"
+  works until a participant is added mid-loan and silently changes it.
+- **Disbursement is funded, not created.** A syndicated drawdown debits each
+  participant's funding account and credits the borrower. Summing the debits to
+  the credit keeps the money path conserved; generating the borrower's principal
+  from nothing would not.
+- **Allocation rows are the record.** A repayment can be re-explained after the
+  fact from `syndication_allocations` without reconstructing a register that may
+  since have changed - the same reason equity stores `share_days`.
+
+**Scope for the first pass, deliberately narrow.** Shares and allocation only.
+Not in scope: participant onboarding, a trading/marketplace surface, or the
+buy/sell of a participation as a tradeable instrument. Those are a product line,
+and building them before the allocation is proven would put surface ahead of
+substance - the same judgement that kept share issuance out of equity.
+
 **Entitlement basis: share-days, not a snapshot.** For distributions, the
 quantity a holder is entitled to is the days-held within the declared period,
 not the units held on the record date. Fineract is right about this: it walks
