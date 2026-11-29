@@ -113,7 +113,7 @@ sequenceDiagram
     participant A as Sentin8:Auth
     participant L as Bank8:Ledger
     R->>F: consent start (PAR/PKCE)
-    F->>A: certificate identity + authorization (hosted consent RFW)
+    F->>A: certificate identity + authorization (hosted consent SDUI)
     A-->>R: consent grant (openfin8:ca:consent:created event)
     R->>F: GET /fdx/v6/accounts (recipient token)
     F->>F: consent middleware + CSDF
@@ -427,7 +427,7 @@ service (see each DESIGN.md §4). The vertical's external contract is:
 | Ledger API | `/proxy/ledger/v1/*` | ebank, eteller, admin, open banking (OpenFin8 internal), payments/branch/lending/accounting (posting steps) |
 | Payments API | `/proxy/payments/v1/*` (+`v1beta`) | ebank, eteller, admin |
 | Lending API | `/proxy/lending/v1/*` | ebank (borrower), eteller (officer/collections), admin |
-| Accounting API | `/proxy/accounting/v1/*` | admin (RFW), reporting (statement/period reads), eteller (FX rates) |
+| Accounting API | `/proxy/accounting/v1/*` | admin (SDUI), reporting (statement/period reads), eteller (FX rates) |
 | Branch API | `/proxy/branch/v1/*` | eteller (shifts, cash, vault), admin |
 | Reporting API | `/proxy/reporting/v1/*` | admin, eteller |
 | Risk API | `/proxy/risk/v1/*` | admin, reporting |

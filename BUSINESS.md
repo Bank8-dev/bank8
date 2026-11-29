@@ -53,7 +53,7 @@
 | 11 | Customer banking app | Sign-up/sign-in, account opening, balances/transactions, transfers, statements, notifications, consent review/revocation; **lending** - apply, track, repay, view loan schedule and loan statement | apps/ebank |
 | 12 | Open-banking recipient app | Provider discovery, consent journeys, consented account/transaction data - **owned by the openfin8 vertical as eOpenCA** (openfin8-eopenca) | - |
 | 13 | Branch teller terminal | Customer search/onboarding, CIBA-delegated counter operations (cash/cheque deposits, withdrawals, transfers), receipts, ops cockpit (batches, DLQ, decisions, tasks); **lending** - officer queue, approve/disburse, collections; **branch** - shift open/close, drawer counts | apps/eteller |
-| 14 | Vertical admin console | Single staff console rendering the services' RFW admin pages; service health + per-environment service enablement | apps/admin |
+| 14 | Vertical admin console | Single staff console rendering the services' SDUI admin pages; service health + per-environment service enablement | apps/admin |
 | 15 | Shared contracts & SDK | Typed wire DTOs and a unified Rust SDK facade (`bank8::{service}`) for internal and third-party integrators | crates/*/contracts, sdk/rust/bank8 |
 | 16 | Quality & delivery gates | UI-only Playwright E2E lifecycle; Debian packaging (.deb with binaries + SQL + registry + app assets) | bank8-e2e, packaging/debian |
 
@@ -192,7 +192,7 @@ outage can never block a payment.
 |---|---|---|
 | ebank | Retail customer | Self-service onboarding, account opening (any active ledger product - the catalog is data, not an enum), transfers (idempotent by construction), statements via signed URLs, consent view/revoke; **lending** - apply for a product, track the decision, view the schedule, repay, download a loan statement; no credential ever reaches the client. |
 | eteller | Branch teller | Customer search/onboarding run on the staff token; all customer operations ride customer-approved CIBA delegation (`act` = teller), time-boxed and audited; internal accounts resolve staff-only; **lending** - officer queue, approve, disburse, capture repayments, collections worklist; **branch** - shift open/close, drawer counts, shift summary. |
-| admin | Bank staff | One console for the whole vertical: services' RFW admin pages, service health, per-environment service enablement; every mutation admin-scoped and audited upstream. |
+| admin | Bank staff | One console for the whole vertical: services' SDUI admin pages, service health, per-environment service enablement; every mutation admin-scoped and audited upstream. |
 
 ## 4. Business Events (Outbound)
 
