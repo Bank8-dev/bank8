@@ -26,8 +26,17 @@
   whole-loan *sale* to one external owner (0% or 100%), so there is no per-loan
   share and no allocation to copy; the design was reasoned and recorded before any
   code, which is what surfaced the sell-down/date questions early.
-- **Still open:** wiring the allocation into the live repayment and disbursement
-  paths, and participant onboarding.
+- **Wired into the money path.** A syndicated **drawdown is funded by its
+  lenders**: each participant posts its share from its own account into the loan
+  account and the borrower receives the sum. The naive alternative - the borrower
+  draws from one account while the allocation sits in a table - leaves the ledger
+  internally balanced and economically wrong, because the other participants
+  never contributed and the bank silently carries the whole position. A
+  **repayment** pays each participant its recorded share out of the loan account;
+  those are transfers of existing funds, so no money is created. Every participant
+  posting is keyed on `(loan, reference, participant)` so a retry is absorbed by
+  the ledger's idempotency.
+- **Still open:** participant onboarding and a per-participant position view.
 
 ## [Unreleased] - CAPT: services report their version again
 
