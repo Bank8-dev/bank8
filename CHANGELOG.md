@@ -1,5 +1,36 @@
 # Changelog - bank8
 
+## [Unreleased] - LEDG: fee recognition and withholding tax
+
+- **Fee amortisation.** A fee charged before the service is delivered
+  is no longer booked as income at the moment cash moves. It is held
+  on the *Unearned Fee Income* liability and released into fee income
+  over the service period, straight-line or by the effective-interest
+  method, one immutable row per recognised period. Recognition is
+  idempotent at the database - `UNIQUE (deferred_fee_id, period_no)` -
+  so a Cron retry, a raced schedule or a manual replay collides rather
+  than releasing the same period twice, and the final period absorbs
+  the rounding residual so the releases sum exactly and the liability
+  always clears. The default (`immediate`) reproduces the previous
+  behaviour, so no existing product changes.
+- **Withholding tax.** Where a jurisdiction taxes interest, the tax is
+  deducted when the customer is **paid** - from the settled
+  `INTEREST_APPLICATION` postings, not from the accrual - and held as
+  the *Tax Payable* liability, one row per account, jurisdiction and
+  tax period. It is never recognised as revenue. A product with no
+  withholding rule applies no tax, the domestic-deposit default.
+- **Both are new schedule types** (`deferred_fee_release`,
+  `withholding_tax`) dispatched by the same COB runner as every other
+  schedule, so a scheduled batch is still held to the batch-level
+  double-entry check before any row is written.
+- **Fixed: a snapshot could be rewritten.** `balance_snapshots` is
+  immutable by design, but the schema's `GRANT SELECT, INSERT` does not
+  revoke privileges granted earlier - so on a database where UPDATE or
+  DELETE had once been granted they survived every re-apply, and a
+  statement a customer had already received could be back-dated. The
+  grant now `REVOKE ALL` first, and a test asserts the refusal rather
+  than a zero-row match.
+
 ## [Unreleased] - EXT: edge-function extensibility documented
 
 - **Extensibility documented as a first-class capability**: product
