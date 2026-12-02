@@ -3,7 +3,6 @@
 > Secure Post-Quantum-Safe Core Banking, ISO 20022 Payments Secure Post-Quantum-Safe Core Banking & ISO 20022 Payment Platform That Heals and Scales Itself. Open Banking Platform That Heals and Scales Itself.
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Built with Rust](https://img.shields.io/badge/Built%20with-Rust-orange.svg)](https://www.rust-lang.org/)
 [![Docs](https://img.shields.io/badge/docs/read-3aa757.svg)](https://bank8.dev/docs/services/listing)
 [![Website](https://img.shields.io/badge/website-bank8.dev-1a73e8.svg)](https://bank8.dev)
 
@@ -14,9 +13,9 @@ data exchange, and the customer/staff Flutter apps that use them.
 
 ## 1. Summary
 
-bank8 is the finance vertical of the Sentin8 platform: five Rust
+bank8 is the finance vertical of the Sentin8 platform: five
 services (ledger, payments, reporting, risk, compliance) that own
-the bank8 PostgreSQL database, four contract crates, a unified Rust SDK
+the bank8 PostgreSQL database, four contract crates, a unified SDK
 facade,
 and four Flutter apps. It contains no platform infrastructure of its
 own - identity, bus, storage, scheduling, workflows, and supervision
@@ -114,13 +113,13 @@ graph TD
 
 | Unit | Kind | Role | Docs |
 |---|---|---|---|
-| `services/ledger` | Rust service | Core ledger: accounts, products, postings, balances, schedules, config library (91 endpoints, 44 tables) | `services/ledger/{README,DESIGN,BUSINESS}.md` |
-| `services/payments` | Rust service | Payment orchestration: instructions, scheme flows, cards, mandates, rules + the embedded async re-drive worker (90 endpoints, 55 tables) | `services/payments/{README,DESIGN,BUSINESS}.md` |
-| `openfin8:ca` (composed) | Rust service (OpenFin8 vertical) | Canadian open banking (FDX v6.x): consent-checked data sharing, notifications | `../openfin8/openfin8-ca/{README,DESIGN,BUSINESS}.md` |
-| `services/reporting` | Rust service | Regulatory reporting: jurisdiction registry, filing calendar, generation/packaging (XBRL/CSV), submission/amendment, AML/CTF filing - the vertical's single filing executor | `services/reporting/{README,DESIGN,BUSINESS}.md` |
-| `services/risk` | Rust service | Prudential risk: exposures, capital (Basel), liquidity (LCR/NSFR), IFRS 9 ECL, limit monitoring with breach events, stress scenarios | `services/risk/{README,DESIGN,BUSINESS}.md` |
-| `services/compliance` | Rust service | AML/CTF: KYC/CDD, beneficial ownership, PEP, sanctions screening, transaction monitoring, alert/case lifecycle - detection only, filing via Reporting | `services/compliance/{README,DESIGN,BUSINESS}.md` |
-| `crates/{ledger,payments,regulatory}/contracts` | Rust crates | Wire-type DTOs shared by services and SDK (open-banking contracts live in the OpenFin8 vertical) | `crates/*/contracts/README.md` |
+| `services/ledger` | Service | Core ledger: accounts, products, postings, balances, schedules, config library (91 endpoints, 44 tables) | `services/ledger/{README,DESIGN,BUSINESS}.md` |
+| `services/payments` | Service | Payment orchestration: instructions, scheme flows, cards, mandates, rules + the embedded async re-drive worker (90 endpoints, 55 tables) | `services/payments/{README,DESIGN,BUSINESS}.md` |
+| `openfin8:ca` (composed) | Service (OpenFin8 vertical) | Canadian open banking (FDX v6.x): consent-checked data sharing, notifications | `../openfin8/openfin8-ca/{README,DESIGN,BUSINESS}.md` |
+| `services/reporting` | Service | Regulatory reporting: jurisdiction registry, filing calendar, generation/packaging (XBRL/CSV), submission/amendment, AML/CTF filing - the vertical's single filing executor | `services/reporting/{README,DESIGN,BUSINESS}.md` |
+| `services/risk` | Service | Prudential risk: exposures, capital (Basel), liquidity (LCR/NSFR), IFRS 9 ECL, limit monitoring with breach events, stress scenarios | `services/risk/{README,DESIGN,BUSINESS}.md` |
+| `services/compliance` | Service | AML/CTF: KYC/CDD, beneficial ownership, PEP, sanctions screening, transaction monitoring, alert/case lifecycle - detection only, filing via Reporting | `services/compliance/{README,DESIGN,BUSINESS}.md` |
+| `crates/{ledger,payments,regulatory}/contracts` | Contract crates | Wire-type DTOs shared by services and SDK (open-banking contracts live in the OpenFin8 vertical) | `crates/*/contracts/README.md` |
 | `sdk/rust/bank8` | Rust facade | Unified namespace facade: typed clients + contracts | `sdk/rust/bank8/README.md` |
 | `apps/{ebank,eteller,admin}` | Flutter apps | Customer and staff experiences | `apps/*/{README,DESIGN,BUSINESS}.md` |
 | `bank8-e2e` | Playwright | UI-only end-to-end suite through the BFF proxy | `bank8-e2e/README.md` |
