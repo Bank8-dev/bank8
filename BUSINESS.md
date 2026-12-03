@@ -1,6 +1,6 @@
 # bank8 - Business Requirements & Functionality
 
-> Secure Post-Quantum-Safe Core Banking, ISO 20022 Payments Secure Post-Quantum-Safe Core Banking & ISO 20022 Payment Platform That Heals and Scales Itself. Open Banking Platform That Heals and Scales Itself.
+> Autonomous, Quantum-Safe, Ultra-Low-Latency Core Banking
 
 > Product extensibility in one line: banking behavior ships as
 > sandboxed WASM edge functions on Sentin8:Func - isolated from the
