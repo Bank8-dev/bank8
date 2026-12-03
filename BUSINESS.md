@@ -99,7 +99,7 @@ Product changes are deployments of data, not engineering releases.
 | Accounts | A customer account must reference an active product and a customer; internal accounts belong to the bank's own `institution` customer and are invisible to bank customers. |
 | Product factory | Products are data: typed parameter sets compose validation modules; parameters resolve global → product → account; launching/changing products needs no engineering. |
 | Postings | A posting batch must net to zero per denomination or it is rejected before anything is written; every movement is idempotent; original postings are never mutated - corrections are adjustments. |
-| Balances | Three-dimensional balances (denomination, address, phase) with end-of-day history; concurrent postings serialize on the balance row. |
+| Balances | Three-dimensional balances (denomination, address, phase) with end-of-day history; concurrent postings serialize on the balance row. A hold reserves balance without moving it (card authorisations, pending cheques, disputes): availability is the balance less the active holds, a release is final history with a mandatory reason, and a retried authorisation returns the existing hold instead of stacking. |
 | Time-driven movement | Schedules generate posting batches through the same engine; Cron owns timing, the ledger owns correctness (schedule retries are idempotent per schedule+date). |
 | Statements | Statement documents are generated per account/period into Storage and regenerate idempotently on demand. |
 | Trail | Every change lands in a checksum-chained, replayable journal plus a fail-closed audit trail. |
