@@ -119,8 +119,8 @@
   apart: configuring dividend withholding does not start taxing interest, and
   vice versa. Both directions are asserted.
 - **Backlog corrected.** The "still open" line claimed equity was not attempted;
-  it now points at EQU-1, with EQU-2 (true syndication) and LOS-1 (the
-  origination stub, which is the sharper gap) recorded in priority order.
+  it now records the remaining equity work, true syndication, and the
+  origination stub (the sharper gap) in priority order.
 
 ## [Unreleased] - LEDG: fee recognition and withholding tax
 
