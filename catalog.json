@@ -11,6 +11,9 @@
     "binary": "bank8-payments",
     "database_env_vars": [
       "BANK8_PAYMENTS_DATABASE_URL"
+    ],
+    "env_vars": [
+      "BANK8_PAYMENTS_CARD_PAN_KEY"
     ]
   },
   {
