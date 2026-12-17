@@ -10,8 +10,8 @@
 
 - Domain unit: **vertical**. GitHub org: `Bank8-dev`.
 - Group version: `VERSION` = `1.0.0` (carried by group `CHANGELOG.md`).
-- Platform facade: `sentin8` git tag `sdk-v1.0.6`. Group facade: `bank8-sdk`,
-  current tag `bank8-v1.1.1`.
+- Platform facade: `sentin8` git tag `sdk-v1.0.10`. Group facade: `bank8-sdk`,
+  current tag `bank8-v1.0.1`.
 - Registry: `catalog.json` (group root, captain catalog via
   `SENTIN8_CAPTAIN_CATALOG_PATHS`). No group `vertical-registry.json` -
   scopes/triggers/schedules/SQL/roles come from each binary's
@@ -40,8 +40,8 @@
 - Per-service repos wrap their own lifecycle: `build`/`test`/`lint`,
   `start`/`stop`/`restart`/`upgrade` (Sentin8:Captain under the hood),
   `status`, `enroll`.
-- Dependencies: `sentin8 = git = "https://github.com/Sentin8/sentin8-sdk", tag = "sdk-v1.0.6",
-  `bank8 = git = "https://github.com/Bank8-dev/bank8-sdk", tag = "bank8-v1.1.1"
+- Dependencies: `sentin8 = git = "https://github.com/Sentin8/sentin8-sdk", tag = "sdk-v1.0.10",
+  `bank8 = git = "https://github.com/Bank8-dev/bank8-sdk", tag = "bank8-v1.0.1"
   - tags only, no path deps, no `[patch]` overrides.
 
 ## Registration contract
