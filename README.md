@@ -183,8 +183,8 @@ graph TD
 ```bash
 make build          # cargo build --workspace --release
 make build-debug    # dev profile for iteration
-make build-flutter  # the four Flutter web apps
-make test           # rust tests + flutter tests
+make build-flutter  # the three Flutter web apps (alias: make build-apps)
+make test           # rust tests (flutter tests: each app's make test)
 make lint clippy    # lints
 make seed           # register listings + registry
 make status         # fleet status (KEY=<ip:port> per service)

@@ -32,8 +32,9 @@
 ## Build, run, and enroll
 
 - Group make targets: `make build` (DAG: `build-sdk` -> `build-services`),
-  `make test` / `make test-db`, `make test-openapi`, `make enroll`,
-  `make status` / `start` / `stop`, `make clean`.
+  `make build-apps` / `make build-flutter`, `make test` / `make test-db`,
+  `make test-openapi`, `make enroll`, `make status` / `start` / `stop`,
+  `make clean`.
 - Compile only via make targets; builds are stamped
   (`SENTIN8_BUILD_PROFILE`, `SENTIN8_GIT_SHA`). Fleet-profile wrappers take
   `-release`/`-debug` suffixes.

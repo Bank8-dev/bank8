@@ -29,7 +29,7 @@ SERVICES := ledger payments reporting risk compliance accounting lending branch
 # open-banking service moved to the openfin8 vertical (OBVERT-2)
 APPS := admin eteller ebank
 
-.PHONY: help build build-sdk build-services clean test status enroll start stop
+.PHONY: help build build-sdk build-services build-apps build-flutter clean test status enroll start stop
 
 help: ## Show this help
 	@echo "bank8/ vertical group"
@@ -46,6 +46,23 @@ build-services: build-sdk ## Build every bank8 service repo
 		echo "=== bank8-$$s ==="; \
 		(cd bank8-$$s && $(call stamp_env,bank8-$$s) $(CARGO) build) || exit 1; \
 	done
+
+# The app repos' own `make build` is the build path (version-stamped web bundle
+# in build/web, which the app's enrollment points at). Each app Makefile owns
+# its stamp and .env copy, so this target only drives the loop. The shared
+# sentin8-flutter SDK is a path dependency - check it is present first, or
+# every app fails with the same opaque pub error.
+build-apps: ## Build every Flutter web app (needs ../sentin8/sentin8-flutter)
+	@test -d ../sentin8/sentin8-flutter || { \
+		echo "ERROR: ../sentin8/sentin8-flutter missing - clone the platform group" >&2; \
+		exit 1; \
+	}
+	@for a in $(APPS); do \
+		echo "=== bank8-$$a ==="; \
+		$(MAKE) --no-print-directory -C bank8-$$a build || exit 1; \
+	done
+
+build-flutter: build-apps ## Alias for build-apps (named in README §8)
 
 test: ## Run the SDK + shared harness tests and per-service suites (fails on any failure)
 	@./scripts/check-ci-gates.sh || exit 1
