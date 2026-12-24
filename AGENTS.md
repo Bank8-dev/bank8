@@ -112,8 +112,9 @@ and the digest is repaired.
 - **No machine-absolute paths** (`/home/...`, `/Users/...`, drive letters)
   in any artifact - repo-relative or runtime-resolved references only;
   dependency pins by git tag, never local path deps or `[patch]` shims.
-- **Scratch files only under `.tmp/`**; never pipe raw output into the
-  transcript - redirect to a `.tmp/` file, then read a small window.
+- **Scratch files only under `/tmp/`** (system temp, never tracked); never
+  pipe raw output into the transcript - redirect to a `/tmp/` file, then
+  read a small window.
 - **Terminal discipline**: no `!` inside double quotes; check every
   command's result before continuing; chain defensively.
 - **Design-first**: no implementation without a design-doc update + a
