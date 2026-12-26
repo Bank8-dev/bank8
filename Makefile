@@ -160,10 +160,15 @@ BINARY_DIR = $(if $(RELEASE),release,debug)
 CLI_BIN := $(firstword $(wildcard $(CLI_DIR)/target/$(BINARY_DIR)/sentin8-cli))
 CLI_RUN = $(if $(CLI_BIN),$(CLI_BIN),cargo run --quiet --manifest-path $(CLI_DIR)/Cargo.toml --bin sentin8-cli --)
 
+# One runtime dir for the whole tree (RS §4.5.1-2, PATHCONV-1): a captain
+# started in one repo and a CLI run in another must resolve the SAME control
+# socket. The socket must be derived in the SHELL from the just-exported
+# run dir - `$(SENTIN8_RUN_DIR)` would be a make variable (undefined here)
+# and expand to /captain.sock, hiding a live captain.
 define group_rundir
 export SENTIN8_RUN_DIR="$(if $(XDG_RUNTIME_DIR),$(XDG_RUNTIME_DIR)/sentin8,$(TREE_ROOT)/tmp/sentin8)"; \
 export SENTIN8_LOG_DIR="$(TREE_ROOT)/logs"; \
-export SENTIN8_CAPTAIN_SOCK="$(SENTIN8_RUN_DIR)/captain.sock"
+export SENTIN8_CAPTAIN_SOCK="$${SENTIN8_RUN_DIR}/captain.sock"
 endef
 
 start: ## Start THIS group: platform base + bank8, or bank8-only under the core appliance
