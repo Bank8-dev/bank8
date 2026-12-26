@@ -84,11 +84,11 @@ test-db: ## Run the DB-backed suites against the live database (needs .run secre
 	done
 
 # clean — every child repo's own clean (cargo/flutter target/ + their
-# local .run .run/logs .tmp), then the APP repos (Flutter build/) and
+# local logs tmp), then the APP repos (Flutter build/) and
 # the e2e suite. Tree-level .run/.tmp live at the tree root (they are
 # the group's anchors); this group's clean leaves them alone — the ROOT
 # `make clean` owns the whole-tree .run/.tmp teardown.
-clean: ## Clean every child repo (target/, build artifacts, local .run/.tmp)
+clean: ## Clean every child repo (target/, build artifacts, local logs/tmp)
 	@for d in $$(ls -d bank8-*/ 2>/dev/null); do \
 		[ -f "$$d/Makefile" ] || continue; \
 		echo "==> clean: $$d"; \
@@ -161,9 +161,9 @@ CLI_BIN := $(firstword $(wildcard $(CLI_DIR)/target/$(BINARY_DIR)/sentin8-cli))
 CLI_RUN = $(if $(CLI_BIN),$(CLI_BIN),cargo run --quiet --manifest-path $(CLI_DIR)/Cargo.toml --bin sentin8-cli --)
 
 define group_rundir
-export SENTIN8_RUN_DIR="$(TREE_ROOT)/.run"; \
-export SENTIN8_LOG_DIR="$(TREE_ROOT)/.run/logs"; \
-export SENTIN8_CAPTAIN_SOCK="$(TREE_ROOT)/.run/captain.sock"
+export SENTIN8_RUN_DIR="$(if $(XDG_RUNTIME_DIR),$(XDG_RUNTIME_DIR)/sentin8,$(TREE_ROOT)/tmp/sentin8)"; \
+export SENTIN8_LOG_DIR="$(TREE_ROOT)/logs"; \
+export SENTIN8_CAPTAIN_SOCK="$(SENTIN8_RUN_DIR)/captain.sock"
 endef
 
 start: ## Start THIS group: platform base + bank8, or bank8-only under the core appliance
