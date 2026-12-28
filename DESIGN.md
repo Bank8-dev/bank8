@@ -589,7 +589,7 @@ graph TD
   paths.
 - The business-feature catalogs of the historical functional designs inform
   the per-unit `BUSINESS.md`s; implemented-vs-functional deltas are tracked
-  as open stories in `BACKLOG.md` (e.g. eTeller page set 2, ETA-5).
+  as open stories in `BACKLOG.md` (e.g. eTeller page set 2).
 
 ---
 

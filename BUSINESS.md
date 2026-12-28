@@ -341,7 +341,7 @@ platform trigger (event naming: `bank8:{service}:{resource}:{operation}`):
 - **eTeller page set 2** (card management, payment instructions, file
   upload, simulator, mandates, standing orders, closure/freeze) extends the
   counter surface - where does counter scope end and admin-console scope
-  begin? (BACKLOG ETA-5)
+  begin?
 - **Open-banking certification daily-rollup table + evidence admin page** are deferred
   until poll-volume scale demands them - what review volume triggers the
   build? (openfin8-core DESIGN.md §10)

@@ -240,7 +240,7 @@
 
 ## v0.2.2 - 2026-09-04
 
-- **Rust test coverage hardening (TEST-1..4)**: Unique test count 510 → 594
+- **Rust test coverage hardening ()**: Unique test count 510 → 594
   (+84), all green, zero new compiler warnings (baseline 54 pre-existing in
   payments unchanged). Ledger `modules.rs` - the money-math core with
   ~22 previously untested pure functions - now carries 64 unit tests
@@ -260,7 +260,7 @@
   `payments-contracts` suite. Root Makefile
   `test-rust` aggregate no longer swallows vertical test failures with
   `|| true`. Design: `old-docs/bank8/sentin8-bank8-ledger-technical-design.md` §8.6,
-  `old-docs/bank8/sentin8-bank8-payments-technical-design.md` §8.5. Stories TEST-1..4.
+  `old-docs/bank8/sentin8-bank8-payments-technical-design.md` §8.5. Stories.
 
 ## v0.2.1 - 2026-08-29
 

@@ -26,7 +26,7 @@ stamp_env = SENTIN8_BUILD_PROFILE=$(if $(RELEASE),release,debug) SENTIN8_GIT_SHA
 
 SERVICES := ledger payments reporting risk compliance accounting lending branch
 # open-ca (the former bank8-fdx) is enrolled from OpenFin8/openfin8-ca - the
-# open-banking service moved to the openfin8 vertical (OBVERT-2)
+# open-banking service moved to the openfin8 vertical
 APPS := admin eteller ebank
 
 .PHONY: help build build-sdk build-services build-apps build-flutter clean test status enroll start stop
@@ -108,7 +108,7 @@ test-openapi: ## Run every bank8 drift-guard test (OAPEC §4.8 — router↔spec
 # fragments into a temp aggregate in /tmp, so the CLI's own vertical-root
 # fallback (target/release under the registry's parent dir) can never see
 # this group's dev builds — binary resolution depends entirely on
-# Binary paths are enrollment-recorded (BINPATH-1: captain:binary:{service_type}).
+# Binary paths are enrollment-recorded (captain:binary:{service_type}).
 # mis-set variable (a bare repo ROOT dir contains no binary files).
 enroll: ## Enroll every bank8 repo (composable registration, RS §6)
 	cd ../sentin8/sentin8-cli && $(call stamp_env,sentin8-cli) $(CARGO) run --bin sentin8-cli -- vertical enroll \
@@ -160,7 +160,7 @@ BINARY_DIR = $(if $(RELEASE),release,debug)
 CLI_BIN := $(firstword $(wildcard $(CLI_DIR)/target/$(BINARY_DIR)/sentin8-cli))
 CLI_RUN = $(if $(CLI_BIN),$(CLI_BIN),cargo run --quiet --manifest-path $(CLI_DIR)/Cargo.toml --bin sentin8-cli --)
 
-# One runtime dir for the whole tree (RS §4.5.1-2, PATHCONV-1): a captain
+# One runtime dir for the whole tree (RS §4.5.1-2): a captain
 # started in one repo and a CLI run in another must resolve the SAME control
 # socket. The socket must be derived in the SHELL from the just-exported
 # run dir - `$(SENTIN8_RUN_DIR)` would be a make variable (undefined here)
@@ -197,7 +197,7 @@ if [ "$$INFRA_UP" != "yes" ]; then \
 		echo "→ captain up — starting via API (idempotent): $$BOOT_SCOPE"; \
 		$(CLI_RUN) captain start "$$BOOT_SCOPE"; \
 	else \
-		echo "→ captain down — scoped boot (STARTSCOPE-1): $$BOOT_SCOPE"; \
+		echo "→ captain down — scoped boot $$BOOT_SCOPE"; \
 		export SENTIN8_SERVICES="$$BOOT_SCOPE"; \
 		$(CLI_RUN) captain start; \
 	fi
