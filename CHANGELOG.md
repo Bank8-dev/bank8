@@ -1,5 +1,26 @@
 # Changelog - bank8
 
+## [Unreleased] - REL: every service stays alive on the certificate-authenticated ACME contract
+
+- **Every bank8 service crash-looped under captain.** Sentin8:Acme removed the
+  standalone account route and made issuance certificate-authenticated (the
+  caller's workload client certificate is the identity). The platform SDK tag
+  the group was pinned to still registered an ACME account before ordering, so
+  the on-demand leaf mint returned 404, the HTTPS health probe failed, and
+  captain killed and restarted each service every ~30 seconds.
+- **All eight services moved to `sdk-v1.0.14`** (and the `bank8-sdk` facade to
+  `bank8-v1.0.2`, the policy harness to `harness-v1.0.4`): the new TLS client
+  presents the `{service}-tls` workload certificate and skips the account step.
+- **The Flow client is built from the workload identity paths.** The Flow SDK
+  pins its own platform SDK generation, so a `sentin8-middleware` transport
+  value cannot cross between the two. Ledger, Payments and Reporting each build
+  their Flow client from the certificate paths instead of handing over a shared
+  transport.
+- **Reporting and Risk declare their `-tls` workload grant.** The embedded
+  DomainResolver's resolve-hostname call needs `sentin8:sys:instances:read`;
+  without it every non-health route answers 421 while `/v1/health` still
+  answers 200.
+
 ## [Unreleased] - LEDG: the posting-batch check was validating the wrong thing
 
 - **A multi-holder dividend could not be posted.** Every instruction carries its
